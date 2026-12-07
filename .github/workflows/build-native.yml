@@ -1,0 +1,53 @@
+name: Build Native
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        default: release
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: "[15] Menyiapkan pipeline"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: "[18] Mengambil source"
+        uses: actions/download-artifact@v8
+        with:
+          name: input
+          path: input
+      - name: "[20] Ekstrak dan deteksi project"
+        run: python3 scripts/gen_webapk.py prepare --zip input/input.zip --out work --type native
+      - name: "[25] Auto-fix project"
+        run: python3 scripts/gen_webapk.py autofix --type native --src work
+      - name: "[30] Setup Java 17 + Android SDK"
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: "[45] Resolve dependency"
+        run: python3 scripts/gen_webapk.py native --src work --mode ${{ inputs.mode }} --step deps
+      - name: "[55] Compile APK"
+        run: python3 scripts/gen_webapk.py native --src work --mode ${{ inputs.mode }} --step build
+      - name: "[83] Menyusun konteks error"
+        if: ${{ always() }}
+        run: python3 scripts/gen_webapk.py context --type native --src work || true
+      - name: "[85] Menyimpan hasil"
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: output
+          path: |
+            out/app.apk
+            out/build.log
+            out/context.json
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
