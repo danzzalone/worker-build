@@ -17,10 +17,10 @@ on:
         required: true
         type: string
       project_type:
-        description: flutter | native | web
+        description: apk (otomatis) | flutter | native | web
         required: true
         type: choice
-        options: [flutter, native, web]
+        options: [apk, flutter, native, web]
       mode:
         description: release | debug
         required: true
@@ -61,6 +61,15 @@ jobs:
           retention-days: 1
           compression-level: 0
 
+  apk:
+    needs: prepare
+    if: ${{ inputs.project_type == 'apk' }}
+    uses: ./.github/workflows/build-apk.yml
+    with:
+      mode: ${{ inputs.mode }}
+    permissions:
+      contents: read
+
   flutter:
     needs: prepare
     if: ${{ inputs.project_type == 'flutter' }}
@@ -89,7 +98,7 @@ jobs:
       contents: read
 
   publish:
-    needs: [prepare, flutter, native, web]
+    needs: [prepare, apk, flutter, native, web]
     if: ${{ always() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -109,7 +118,7 @@ jobs:
           RID: ${{ inputs.release_id }}
         run: |
           ls -la out || true
-          for f in app.apk build.log context.json; do
+          for f in app.apk build.log context.json result.json; do
             if [ -f "out/$f" ]; then
               echo "unggah $f"
               curl -sS --fail -X POST \
