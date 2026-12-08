@@ -1,0 +1,62 @@
+name: Build APK (auto)
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        default: release
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: "[15] Menyiapkan pipeline"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: "[18] Mengambil source"
+        uses: actions/download-artifact@v8
+        with:
+          name: input
+          path: input
+      - name: "[20] Ekstrak dan deteksi isi project"
+        id: prep
+        run: python3 scripts/gen_webapk.py prepare --zip input/input.zip --out work --type auto
+      - name: "[25] Menyesuaikan lingkungan (tanpa mengubah source)"
+        run: python3 scripts/gen_webapk.py autofix --src work
+      - name: "[30] Setup Java"
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: "[35] Setup Flutter SDK (versi cocok dengan project)"
+        if: ${{ steps.prep.outputs.type == 'flutter' }}
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ steps.prep.outputs.flutter_version }}
+          cache: false
+      - name: "[45] Resolve dependency"
+        run: python3 scripts/gen_webapk.py apk --src work --mode ${{ inputs.mode }} --step deps
+      - name: "[55] Compile APK"
+        run: python3 scripts/gen_webapk.py apk --src work --mode ${{ inputs.mode }} --step build
+      - name: "[83] Menyusun konteks error"
+        if: ${{ always() }}
+        run: python3 scripts/gen_webapk.py context --src work || true
+      - name: "[85] Menyimpan hasil"
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: output
+          path: |
+            out/app.apk
+            out/build.log
+            out/context.json
+            out/result.json
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
