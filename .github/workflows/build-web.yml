@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: "[15] Menyiapkan pipeline"
         uses: actions/checkout@v7
@@ -44,6 +44,7 @@ jobs:
             out/app.apk
             out/build.log
             out/context.json
+            out/result.json
           if-no-files-found: ignore
           retention-days: 1
           compression-level: 0
